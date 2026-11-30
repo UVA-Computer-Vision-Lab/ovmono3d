@@ -311,6 +311,22 @@ def register_and_store_model_metadata(datasets, output_dir, filter_settings=None
     MetadataCatalog.get('omni3d_model').thing_dataset_id_to_contiguous_id  = id_map
 
 
+def get_model_to_eval_category_ids(category_names, category_path="configs/category_meta.json"):
+    """
+    Lookup from the class indices predicted by the model's own 2D head to the
+    class indices used for evaluation on the *_test / *_novel splits.
+
+    The 2D head is trained over cfg.DATASETS.CATEGORY_NAMES ordered by Omni3D
+    category id (see register_and_store_model_metadata), whereas evaluation
+    indexes categories with configs/category_meta.json (base + novel).
+    """
+    metadata = util.load_json(category_path)
+    eval_classes = metadata['thing_classes']
+    eval_id_to_dataset_id = {val: int(key) for key, val in metadata['thing_dataset_id_to_contiguous_id'].items()}
+    model_classes = sorted(category_names, key=lambda name: eval_id_to_dataset_id[eval_classes.index(name)])
+    return [eval_classes.index(name) for name in model_classes]
+
+
 def load_omni3d_json(json_file, image_root, dataset_name, filter_settings, filter_empty=False):
     
     # read in the dataset

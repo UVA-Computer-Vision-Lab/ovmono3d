@@ -37,6 +37,7 @@ from cubercnn.data import (
     build_detection_train_loader,
     build_detection_test_loader,
     get_omni3d_categories,
+    get_model_to_eval_category_ids,
     simple_register
 )
 from cubercnn.evaluation import (
@@ -82,6 +83,10 @@ def do_test(cfg, model, iteration='final', storage=None, mode="novel"):
         folder_name=cfg.DATASETS.FOLDER_NAME
     )
     
+    # Without oracle 2D boxes, class indices come from the model's own 2D head
+    # and need to be converted to the evaluation category indices.
+    model_to_eval_ids = None if cfg.TEST.ORACLE2D else get_model_to_eval_category_ids(cfg.DATASETS.CATEGORY_NAMES)
+
     for dataset_name in dataset_names_test:
         """
         Cycle through each dataset and test them individually.
@@ -95,6 +100,10 @@ def do_test(cfg, model, iteration='final', storage=None, mode="novel"):
         data_mapper = DatasetMapper3D(cfg, is_train=False)  
         data_loader = build_detection_test_loader(cfg, dataset_name, mode, mapper=data_mapper)
         results_json = inference_on_dataset(model, data_loader)
+        if model_to_eval_ids is not None:
+            for result in results_json:
+                for instance in result["instances"]:
+                    instance["category_id"] = model_to_eval_ids[instance["category_id"]]
         logger.info(f"results_json saved, begin evaluation")
         if comm.is_main_process():
 
